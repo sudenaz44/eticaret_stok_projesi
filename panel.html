@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mağaza Operasyon & Stok Paneli</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #182032;
+      --muted: #66728a;
+      --line: #e5e9f2;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --ok-bg: #dcfce7;
+      --ok-fg: #15803d;
+      --warn-bg: #fef3c7;
+      --warn-fg: #b45309;
+      --info-bg: #e0f2fe;
+      --info-fg: #0369a1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px;
+    }
+    .brand h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .fx-pill {
+      background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px 12px; font-size: 12px; color: var(--muted);
+    }
+    .fx-pill strong { color: var(--text); }
+    select, input, button {
+      border-radius: 9px; border: 1px solid var(--line); padding: 9px 12px;
+      font-size: 13px; outline: none; background: var(--card); color: var(--text);
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    button {
+      background: var(--accent); color: #fff; border: none; font-weight: 600;
+      cursor: pointer; transition: opacity .15s ease;
+    }
+    button:hover { opacity: .92; }
+    button.ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+    button.danger { background: #ef4444; padding: 6px 10px; font-size: 12px; }
+    button.sm { padding: 6px 10px; font-size: 12px; }
+
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px; margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 18px 20px; box-shadow: 0 2px 10px rgba(15, 23, 42, .03);
+    }
+    .kpi span { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+    .kpi strong { display: block; font-size: 24px; margin-top: 8px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 20px; box-shadow: 0 2px 10px rgba(15, 23, 42, .03);
+    }
+    .card h2 { font-size: 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .form-row input, .form-row select { flex: 1 1 130px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-size: 12px; font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 700;
+    }
+    .b-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .b-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .b-info { background: var(--info-bg); color: var(--info-fg); }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: var(--text); color: #fff;
+      padding: 11px 16px; border-radius: 10px; font-size: 13px; display: none;
+      box-shadow: 0 8px 24px rgba(0,0,0,.18);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <h1>Mağaza Stok & Sipariş Yönetimi</h1>
+        <p>Arka ofis operasyon paneli • Stok, cari bakiye, kargo ve çoklu para birimi</p>
+      </div>
+      <div class="controls">
+        <div class="fx-pill" id="fx-ozet">Kurlar yükleniyor...</div>
+        <select id="para-birimi" onchange="hepsiniYukle()">
+          <option value="TRY">₺ TRY</option>
+          <option value="USD">$ USD</option>
+          <option value="EUR">€ EUR</option>
+          <option value="CAD">C$ CAD</option>
+        </select>
+        <button class="ghost" onclick="hepsiniYukle()">Yenile</button>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi">
+        <span>Toplam Sipariş</span>
+        <strong id="kpi-siparis">0</strong>
+      </div>
+      <div class="kpi">
+        <span>Toplam Ciro</span>
+        <strong id="kpi-ciro">0.00</strong>
+      </div>
+      <div class="kpi">
+        <span>Açık Müşteri Borcu</span>
+        <strong id="kpi-borc">0.00</strong>
+      </div>
+      <div class="kpi">
+        <span>Kayıtlı Ürün Çeşidi</span>
+        <strong id="kpi-urun">0</strong>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Ürün & Stok -->
+      <div class="card">
+        <h2>Ürün & Stok Kartları</h2>
+        <div class="form-row">
+          <input id="u-ad" placeholder="Ürün adı" />
+          <input id="u-sku" placeholder="SKU (örn: URN-01)" />
+          <input id="u-fiyat" type="number" step="0.01" placeholder="Fiyat (TL)" />
+          <input id="u-stok" type="number" placeholder="Stok" />
+          <button onclick="urunEkle()">Ekle</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Ürün</th>
+              <th>SKU</th>
+              <th>Fiyat</th>
+              <th>Stok</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="urun-tablo"></tbody>
+        </table>
+      </div>
+
+      <!-- Müşteri & Cari -->
+      <div class="card">
+        <h2>Müşteriler & Cari Borç / Tahsilat</h2>
+        <div class="form-row">
+          <input id="m-ad" placeholder="Müşteri adı soyadı" />
+          <input id="m-tel" placeholder="Telefon" />
+          <button onclick="musteriEkle()">Müşteri Ekle</button>
+        </div>
+        <div class="form-row">
+          <select id="t-musteri"></select>
+          <input id="t-tutar" type="number" step="0.01" placeholder="Tahsilat tutarı (TL)" />
+          <button class="ghost" onclick="tahsilatAl()">Tahsilat Al</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Müşteri</th>
+              <th>Telefon</th>
+              <th>Borç Bakiyesi</th>
+            </tr>
+          </thead>
+          <tbody id="musteri-tablo"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Sipariş & Kargo -->
+    <div class="card">
+      <h2>Sipariş Oluşturma & Kargo Takibi</h2>
+      <div class="form-row">
+        <select id="s-musteri"></select>
+        <select id="s-urun"></select>
+        <input id="s-adet" type="number" min="1" value="1" placeholder="Adet" />
+        <select id="s-odeme">
+          <option value="ODENDI">Ödeme: Ödendi</option>
+          <option value="BORC">Ödeme: Borç Yaz</option>
+        </select>
+        <button onclick="siparisOlustur()">Sipariş Oluştur</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Tarih</th>
+            <th>Müşteri</th>
+            <th>Ürün</th>
+            <th>Adet</th>
+            <th>Tutar</th>
+            <th>Ödeme</th>
+            <th>Kargo Durumu</th>
+            <th>Kargo Güncelle</th>
+          </tr>
+        </thead>
+        <tbody id="siparis-tablo"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API = "http://127.0.0.1:8000";
+    let kurlar = { USD: 50.97, EUR: 55.16, CAD: 35.73 };
+
+    function bildirim(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function tutarFormat(tl) {
+      const secim = document.getElementById("para-birimi").value;
+      if (secim === "USD") return "$" + (tl / kurlar.USD).toFixed(2);
+      if (secim === "EUR") return "€" + (tl / kurlar.EUR).toFixed(2);
+      if (secim === "CAD") return "C$" + (tl / kurlar.CAD).toFixed(2);
+      return Number(tl).toFixed(2) + " ₺";
+    }
+
+    function kargoRozet(durum) {
+      if (durum === "TESLIM_EDILDI") return `<span class="badge b-ok">TESLİM EDİLDİ</span>`;
+      if (durum === "KARGODA") return `<span class="badge b-info">KARGODA</span>`;
+      return `<span class="badge b-warn">HAZIRLANIYOR</span>`;
+    }
+
+    async function hepsiniYukle() {
+      const [uRes, mRes, sRes, rRes] = await Promise.all([
+        fetch(`${API}/urunler`).then(r => r.json()),
+        fetch(`${API}/musteriler`).then(r => r.json()),
+        fetch(`${API}/siparisler`).then(r => r.json()),
+        fetch(`${API}/rapor/satis`).then(r => r.json()),
+      ]);
+
+      if (uRes.kurlar) {
+        kurlar = uRes.kurlar;
+        document.getElementById("fx-ozet").innerHTML =
+          `USD: <strong>${kurlar.USD}₺</strong> • EUR: <strong>${kurlar.EUR}₺</strong> • CAD: <strong>${kurlar.CAD}₺</strong>`;
+      }
+
+      document.getElementById("kpi-siparis").textContent = rRes.toplam_siparis;
+      document.getElementById("kpi-ciro").textContent = tutarFormat(rRes.toplam_ciro_tl);
+      document.getElementById("kpi-borc").textContent = tutarFormat(rRes.toplam_musteri_borcu_tl);
+      document.getElementById("kpi-urun").textContent = uRes.urunler.length;
+
+      // Ürün tablosu & select
+      const uTbody = document.getElementById("urun-tablo");
+      const sUrun = document.getElementById("s-urun");
+      uTbody.innerHTML = "";
+      sUrun.innerHTML = "";
+      uRes.urunler.forEach(u => {
+        uTbody.innerHTML += `
+          <tr>
+            <td><strong>${u.ad}</strong></td>
+            <td>${u.sku}</td>
+            <td>${tutarFormat(u.fiyat_tl)}</td>
+            <td><span class="badge ${u.stok > 0 ? "b-ok" : "b-warn"}">${u.stok} adet</span></td>
+            <td><button class="danger" onclick="urunSil(${u.id})">Sil</button></td>
+          </tr>`;
+        sUrun.innerHTML += `<option value="${u.id}">${u.ad} (Stok: ${u.stok})</option>`;
+      });
+
+      // Müşteri tablosu & selectler
+      const mTbody = document.getElementById("musteri-tablo");
+      const sMusteri = document.getElementById("s-musteri");
+      const tMusteri = document.getElementById("t-musteri");
+      mTbody.innerHTML = "";
+      sMusteri.innerHTML = "";
+      tMusteri.innerHTML = "";
+      mRes.musteriler.forEach(m => {
+        mTbody.innerHTML += `
+          <tr>
+            <td><strong>${m.ad_soyad}</strong></td>
+            <td>${m.telefon || "-"}</td>
+            <td><span class="badge ${m.bakiye_borc_tl > 0 ? "b-warn" : "b-ok"}">${tutarFormat(m.bakiye_borc_tl)}</span></td>
+          </tr>`;
+        const opt = `<option value="${m.id}">${m.ad_soyad} (Borç: ${Number(m.bakiye_borc_tl).toFixed(2)}₺)</option>`;
+        sMusteri.innerHTML += opt;
+        tMusteri.innerHTML += opt;
+      });
+
+      // Sipariş tablosu
+      const sTbody = document.getElementById("siparis-tablo");
+      sTbody.innerHTML = "";
+      sRes.siparisler.forEach(s => {
+        sTbody.innerHTML += `
+          <tr>
+            <td>#${s.id}</td>
+            <td>${s.tarih_saat}</td>
+            <td>${s.musteri_adi || s.musteri_id}</td>
+            <td>${s.urun_adi || s.urun_id}</td>
+            <td>${s.adet}</td>
+            <td><strong>${tutarFormat(s.toplam_tl)}</strong></td>
+            <td><span class="badge ${s.odeme_durumu === "ODENDI" ? "b-ok" : "b-warn"}">${s.odeme_durumu}</span></td>
+            <td>${kargoRozet(s.kargo_durumu)}</td>
+            <td>
+              <select onchange="kargoGuncelle(${s.id}, this.value)">
+                <option value="HAZIRLANIYOR" ${s.kargo_durumu === "HAZIRLANIYOR" ? "selected" : ""}>Hazırlanıyor</option>
+                <option value="KARGODA" ${s.kargo_durumu === "KARGODA" ? "selected" : ""}>Kargoda</option>
+                <option value="TESLIM_EDILDI" ${s.kargo_durumu === "TESLIM_EDILDI" ? "selected" : ""}>Teslim Edildi</option>
+              </select>
+            </td>
+          </tr>`;
+      });
+    }
+
+    async function urunEkle() {
+      const ad = document.getElementById("u-ad").value;
+      const sku = document.getElementById("u-sku").value;
+      const fiyat_tl = parseFloat(document.getElementById("u-fiyat").value);
+      const stok = parseInt(document.getElementById("u-stok").value, 10);
+      if (!ad || !sku || isNaN(fiyat_tl) || isNaN(stok)) return bildirim("Tüm ürün alanlarını doldur.");
+      const res = await fetch(`${API}/urunler`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ad, sku, fiyat_tl, stok })
+      }).then(r => r.json());
+      if (!res.ok) return bildirim(res.mesaj || "Ürün eklenemedi.");
+      document.getElementById("u-ad").value = "";
+      document.getElementById("u-sku").value = "";
+      document.getElementById("u-fiyat").value = "";
+      document.getElementById("u-stok").value = "";
+      bildirim("Ürün eklendi.");
+      hepsiniYukle();
+    }
+
+    async function urunSil(id) {
+      await fetch(`${API}/urunler/${id}`, { method: "DELETE" });
+      bildirim("Ürün silindi.");
+      hepsiniYukle();
+    }
+
+    async function musteriEkle() {
+      const ad_soyad = document.getElementById("m-ad").value;
+      const telefon = document.getElementById("m-tel").value;
+      if (!ad_soyad) return bildirim("Müşteri adı gir.");
+      await fetch(`${API}/musteriler`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ad_soyad, telefon })
+      });
+      document.getElementById("m-ad").value = "";
+      document.getElementById("m-tel").value = "";
+      bildirim("Müşteri eklendi.");
+      hepsiniYukle();
+    }
+
+    async function tahsilatAl() {
+      const musteri_id = parseInt(document.getElementById("t-musteri").value, 10);
+      const tutar_tl = parseFloat(document.getElementById("t-tutar").value);
+      if (!musteri_id || isNaN(tutar_tl) || tutar_tl <= 0) return bildirim("Geçerli tahsilat tutarı gir.");
+      const res = await fetch(`${API}/musteriler/tahsilat`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ musteri_id, tutar_tl })
+      }).then(r => r.json());
+      if (!res.ok) return bildirim(res.mesaj || "Tahsilat başarısız.");
+      document.getElementById("t-tutar").value = "";
+      bildirim("Tahsilat kaydedildi.");
+      hepsiniYukle();
+    }
+
+    async function siparisOlustur() {
+      const musteri_id = parseInt(document.getElementById("s-musteri").value, 10);
+      const urun_id = parseInt(document.getElementById("s-urun").value, 10);
+      const adet = parseInt(document.getElementById("s-adet").value, 10);
+      const odeme_durumu = document.getElementById("s-odeme").value;
+      if (!musteri_id || !urun_id || isNaN(adet) || adet <= 0) return bildirim("Sipariş bilgilerini kontrol et.");
+      const res = await fetch(`${API}/siparisler`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ musteri_id, urun_id, adet, odeme_durumu })
+      }).then(r => r.json());
+      if (!res.ok) return bildirim(res.mesaj || "Sipariş oluşturulamadı.");
+      bildirim(`Sipariş #${res.id} oluşturuldu (Kalan stok: ${res.kalan_stok}).`);
+      hepsiniYukle();
+    }
+
+    async function kargoGuncelle(id, kargo_durumu) {
+      await fetch(`${API}/siparisler/${id}/kargo`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kargo_durumu })
+      });
+      bildirim("Kargo durumu güncellendi.");
+      hepsiniYukle();
+    }
+
+    hepsiniYukle();
+  </script>
+</body>
+</html>
